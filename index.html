@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Asistan</title>
+<style>
+  :root { --turuncu:#ff8a1f; --turuncu2:#ffb566; --koyu:#0b0d10; --panel:#161a20; --yazi:#e8eaed; --soluk:#8a93a0; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--koyu); color:var(--yazi);
+    font-family:'Segoe UI',system-ui,Roboto,sans-serif; overflow:hidden; }
+  #ekran { display:flex; flex-direction:column; height:100dvh; }
+
+  header { display:flex; align-items:center; gap:10px; padding:12px 16px;
+    padding-top:calc(12px + env(safe-area-inset-top)); background:var(--panel); }
+  header .ad { font-weight:700; color:var(--turuncu); font-size:19px; flex:1; }
+  header .mod { font-size:11px; color:var(--soluk); }
+  header button { background:var(--koyu); color:var(--yazi); border:none; border-radius:8px;
+    padding:8px 10px; font-size:13px; }
+
+  #cekirdek { flex:0 0 auto; display:flex; align-items:center; justify-content:center;
+    padding:14px 0 4px; }
+  canvas { width:170px; height:170px; }
+
+  #sohbet { flex:1; overflow-y:auto; padding:8px 14px 4px; }
+  .balon { max-width:86%; margin:7px 0; padding:10px 13px; border-radius:16px;
+    font-size:15px; line-height:1.45; white-space:pre-wrap; word-wrap:break-word; }
+  .sen { margin-left:auto; background:#243041; border-bottom-right-radius:4px; }
+  .o { margin-right:auto; background:var(--panel); border-bottom-left-radius:4px; }
+  .bilgi { text-align:center; color:var(--soluk); font-size:12.5px; font-style:italic; margin:8px 0; }
+  .kaynak { font-size:10.5px; color:var(--soluk); margin-top:4px; }
+  .hap { display:inline-block; background:#243041; color:var(--turuncu2); border-radius:20px;
+    padding:6px 12px; margin:4px 6px 0 0; font-size:13px; }
+
+  #durum { text-align:center; font-size:12px; color:var(--soluk); min-height:16px; padding:2px; }
+
+  #alt { display:flex; align-items:center; gap:8px; padding:8px 12px;
+    padding-bottom:calc(8px + env(safe-area-inset-bottom)); background:var(--panel); }
+  #giris { flex:1; background:var(--koyu); color:var(--yazi); border:1px solid #2a3340;
+    border-radius:22px; padding:12px 16px; font-size:16px; outline:none; }
+  .yuvarlak { width:46px; height:46px; border-radius:50%; border:none; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center; font-size:20px; }
+  #mik { background:var(--turuncu); color:#111; }
+  #mik.dinliyor { animation:nabiz 1s infinite; }
+  #gonder { background:#243041; color:var(--yazi); }
+  @keyframes nabiz { 0%,100%{transform:scale(1);} 50%{transform:scale(1.12);} }
+
+  .katman { position:fixed; inset:0; background:rgba(0,0,0,.72); display:none;
+    align-items:center; justify-content:center; padding:20px; z-index:10; }
+  .katman.acik { display:flex; }
+  .kutu { background:var(--panel); border-radius:16px; padding:18px; width:100%; max-width:420px;
+    max-height:86dvh; overflow-y:auto; }
+  .kutu h3 { margin:0 0 12px; color:var(--turuncu); }
+  .kutu label { display:block; font-size:13px; color:var(--soluk); margin:12px 0 4px; }
+  .kutu input, .kutu select, .kutu textarea { width:100%; background:var(--koyu); color:var(--yazi);
+    border:1px solid #2a3340; border-radius:9px; padding:10px; font-size:15px; font-family:inherit; }
+  .kutu .sr { display:flex; gap:10px; margin-top:16px; }
+  .kutu .sr button { flex:1; border:none; border-radius:9px; padding:12px; font-size:15px; font-weight:600; }
+  .btnKaydet { background:var(--turuncu); color:#111; }
+  .btnKapat { background:#243041; color:var(--yazi); }
+  .not { font-size:12px; color:var(--soluk); margin-top:6px; line-height:1.4; }
+</style>
+</head>
+<body>
+<div id="ekran">
+  <header>
+    <span class="ad" id="baslik">Asistan</span>
+    <span class="mod" id="modEtiket"></span>
+    <button id="btnYeni">Yeni</button>
+    <button id="btnAyar">Ayarlar</button>
+  </header>
+
+  <div id="cekirdek"><canvas id="orb" width="340" height="340"></canvas></div>
+  <div id="sohbet"></div>
+  <div id="durum"></div>
+
+  <div id="alt">
+    <input id="giris" placeholder="Yaz ya da mikrofona bas..." autocomplete="off">
+    <button class="yuvarlak" id="mik">&#127908;</button>
+    <button class="yuvarlak" id="gonder">&#10148;</button>
+  </div>
+</div>
+
+<div class="katman" id="ayarKatman">
+  <div class="kutu">
+    <h3>Ayarlar</h3>
+    <label>Asistanin adi</label>
+    <input id="aAd" placeholder="Bir isim yazin">
+    <div class="not">Istediginiz zaman degistirebilirsiniz. Sesli cagirmak icin de bu isim kullanilir.</div>
+    <label>Calisma modu</label>
+    <select id="aMod">
+      <option value="otomatik">Otomatik (once Claude, internet yoksa yerel)</option>
+      <option value="claude">Sadece Claude (internet gerekir)</option>
+      <option value="offline">Sadece cevrimdisi (temel komutlar)</option>
+    </select>
+    <label>Claude API anahtari</label>
+    <input id="aAnahtar" type="password" placeholder="sk-ant-...">
+    <div class="not">console.anthropic.com adresinden alinir. Sadece bu telefonda saklanir, hicbir yere gonderilmez.</div>
+    <label>Claude modeli</label>
+    <input id="aModel" placeholder="claude-opus-4-8">
+    <label>Konusma hizi</label>
+    <input id="aHiz" type="range" min="0.7" max="1.4" step="0.05">
+    <label><input type="checkbox" id="aSesli" style="width:auto"> Cevaplari sesli oku</label>
+    <label><input type="checkbox" id="aKarsila" style="width:auto"> Acilista sesli karsila</label>
+    <div class="sr">
+      <button class="btnKapat" id="aKapat">Vazgec</button>
+      <button class="btnKaydet" id="aKaydet">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const A = window.Android;
+const $ = s => document.querySelector(s);
+const el = (id) => document.getElementById(id);
+
+// ---------- ayarlar ----------
+const VARSAYILAN = {
+  ad:"Asistan", mod:"otomatik", anahtar:"", model:"claude-opus-4-8",
+  hiz:1.0, sesli:true, karsila:true,
+  bilgi:"Kullanicinin adi Umit. Guven Tasir - Yeni Nesil Tasimacilik firmasinin yetkilisi. "+
+        "Firma evden eve nakliye, kurumsal tasima ve esya depolama yapar. Web www.guventasir.com, "+
+        "telefon 0532 670 89 60. Umit teklif, icmal ve faturalari kendisi hazirlar."
+};
+function ayarYukle(){ try{ return Object.assign({}, VARSAYILAN, JSON.parse(A.getData("ayar")||"{}")); }
+  catch(e){ return Object.assign({}, VARSAYILAN); } }
+function ayarKaydet(){ A.setData("ayar", JSON.stringify(ayar)); }
+let ayar = ayarYukle();
+
+// ---------- hafiza (sohbet gecmisi + notlar) ----------
+let gecmis = [];
+function notlariAl(){ try{ return JSON.parse(A.getData("notlar")||"[]"); }catch(e){ return []; } }
+function notEkle(t){ const n=notlariAl(); n.push({tarih:new Date().toLocaleString("tr-TR"),metin:t});
+  A.setData("notlar", JSON.stringify(n.slice(-200))); }
+
+// ---------- arayuz ----------
+let mesgul=false, sesliMod=false, ttsHazir=false, dinliyor=false;
+function basligiYenile(){ el("baslik").textContent=ayar.ad; }
+function balon(sinif, metin, kaynak){
+  const d=document.createElement("div"); d.className="balon "+sinif; d.textContent=metin;
+  if(kaynak){ const k=document.createElement("div"); k.className="kaynak"; k.textContent=kaynak; d.appendChild(k); }
+  el("sohbet").appendChild(d); el("sohbet").scrollTop=el("sohbet").scrollHeight; return d;
+}
+function bilgi(metin){ const d=document.createElement("div"); d.className="bilgi"; d.textContent=metin;
+  el("sohbet").appendChild(d); el("sohbet").scrollTop=el("sohbet").scrollHeight; }
+function durum(m){ el("durum").textContent=m||""; }
+
+function modYenile(){
+  const cevrimici = A.isOnline();
+  let m;
+  if(ayar.mod==="offline") m="Cevrimdisi mod";
+  else if(ayar.mod==="claude") m = cevrimici ? (ayar.anahtar?"Claude":"API anahtari yok") : "Internet yok";
+  else m = (cevrimici && ayar.anahtar) ? "Claude (cevrimici)" : (cevrimici?"Yerel - anahtar yok":"Yerel - internet yok");
+  el("modEtiket").textContent = m;
+}
+setInterval(modYenile, 8000);
+
+// ---------- cekirdek animasyonu ----------
+const cv=el("orb"), ctx=cv.getContext("2d"); let faz=0, hedefEnerji=0.15, enerji=0.15, konusma=0;
+function ciz(){
+  const w=cv.width,h=cv.height,cx=w/2,cy=h/2; ctx.clearRect(0,0,w,h);
+  enerji += (hedefEnerji-enerji)*0.1; faz+=0.03;
+  const temel=95, hal=[ {r:temel,c:"#ff8a1f",lw:5,hiz:1}, {r:temel-24,c:"#ffb566",lw:3,hiz:-1.4}, {r:temel-46,c:"#7cc4ff",lw:2,hiz:0.8} ];
+  for(const o of hal){
+    ctx.beginPath();
+    for(let a=0;a<=Math.PI*2+0.1;a+=0.1){
+      const dalga=Math.sin(a*6+faz*o.hiz*4)*enerji*14*(1+konusma);
+      const r=o.r+dalga, x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r;
+      a===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle=o.c; ctx.lineWidth=o.lw; ctx.globalAlpha=0.9; ctx.stroke();
+  }
+  ctx.globalAlpha=1; const g=ctx.createRadialGradient(cx,cy,2,cx,cy,34+enerji*26);
+  g.addColorStop(0,"#ffd9a8"); g.addColorStop(0.5,"#ff8a1f"); g.addColorStop(1,"rgba(255,138,31,0)");
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,34+enerji*26,0,Math.PI*2); ctx.fill();
+  konusma*=0.88; if(!dinliyor && konusma<0.02) hedefEnerji=0.15;
+  requestAnimationFrame(ciz);
+}
+ciz();
+
+// ---------- araclar (telefon islemleri) ----------
+function sayiYaz(x){
+  if(Math.abs(x-Math.round(x))<1e-9) x=Math.round(x);
+  const [t,o]=x.toFixed(x%1?2:0).split(".");
+  return t.replace(/\B(?=(\d{3})+(?!\d))/g,".") + (o?","+o:"");
+}
+function guvenliHesap(ifade){
+  let t=ifade.replace(/[×x]/g,"*").replace(/÷/g,"/");
+  t=t.replace(/(?<=\d)\.(?=\d{3}\b)/g,"").replace(/,/g,".");
+  if(!/^[-+*/().\d\s]+$/.test(t)) throw new Error("Sadece sayilar ve islem");
+  const s=Function('"use strict";return ('+t+')')();
+  if(typeof s!=="number"||!isFinite(s)) throw new Error("Gecersiz");
+  return sayiYaz(s);
+}
+const ARACLAR=[
+  {name:"ara", description:"Telefonda arama ekranini bir numarayla acar (kullanici baslatir).",
+    input_schema:{type:"object",properties:{numara:{type:"string"}},required:["numara"]}},
+  {name:"sms", description:"SMS uygulamasini numara ve hazir metinle acar.",
+    input_schema:{type:"object",properties:{numara:{type:"string"},metin:{type:"string"}},required:["numara","metin"]}},
+  {name:"whatsapp", description:"WhatsApp'i bir kisiyle ve hazir metinle acar. Numara varsa o sohbeti acar.",
+    input_schema:{type:"object",properties:{numara:{type:"string"},metin:{type:"string"}},required:["metin"]}},
+  {name:"rehber_bul", description:"Rehberde ada gore kisi ve numara arar. Birini aramadan/mesaj atmadan once kullan.",
+    input_schema:{type:"object",properties:{ad:{type:"string"}},required:["ad"]}},
+  {name:"uygulama_ac", description:"Telefondaki bir uygulamayi adiyla acar.",
+    input_schema:{type:"object",properties:{ad:{type:"string"}},required:["ad"]}},
+  {name:"alarm_kur", description:"Alarm kurar. saat 0-23, dakika 0-59.",
+    input_schema:{type:"object",properties:{saat:{type:"integer"},dakika:{type:"integer"},etiket:{type:"string"}},required:["saat","dakika"]}},
+  {name:"sayac_kur", description:"Geri sayim sayaci kurar.",
+    input_schema:{type:"object",properties:{saniye:{type:"integer"},etiket:{type:"string"}},required:["saniye"]}},
+  {name:"takvim_ekle", description:"Takvime etkinlik ekleme ekranini acar. baslangic/bitis: bugunden kac saat sonra (ondalik olabilir).",
+    input_schema:{type:"object",properties:{baslik:{type:"string"},baslangic_saat_sonra:{type:"number"},sure_saat:{type:"number"},yer:{type:"string"}},required:["baslik","baslangic_saat_sonra"]}},
+  {name:"yol_tarifi", description:"Haritada bir adresi/yeri acar.",
+    input_schema:{type:"object",properties:{adres:{type:"string"}},required:["adres"]}},
+  {name:"site_ac", description:"Bir web sitesini tarayicida acar.",
+    input_schema:{type:"object",properties:{adres:{type:"string"}},required:["adres"]}},
+  {name:"hesapla", description:"Matematik islemi yapar. Para, KDV, indirim hesaplarinda her zaman kullan. Ornek: (4*140000+272000)*1.20",
+    input_schema:{type:"object",properties:{ifade:{type:"string"}},required:["ifade"]}},
+  {name:"saat_tarih", description:"Su anki tarih, gun ve saati verir.", input_schema:{type:"object",properties:{}}},
+  {name:"not_kaydet", description:"Bir notu/teklifi/icmali telefona kaydeder.",
+    input_schema:{type:"object",properties:{metin:{type:"string"}},required:["metin"]}},
+  {name:"notlari_getir", description:"Kayitli notlari getirir.", input_schema:{type:"object",properties:{}}},
+  {name:"metni_paylas", description:"Bir metni paylasim menusuyle acar (WhatsApp, mail vb. secilebilir).",
+    input_schema:{type:"object",properties:{metin:{type:"string"}},required:["metin"]}}
+];
+
+function aracCalistir(ad, g){
+  try{
+    g = g||{};
+    switch(ad){
+      case "ara": return A.dial(String(g.numara));
+      case "sms": return A.sms(String(g.numara), String(g.metin||""));
+      case "whatsapp": return A.whatsapp(g.numara?String(g.numara):"", String(g.metin||""));
+      case "rehber_bul": {
+        const r=A.findContact(String(g.ad||""));
+        if(r==="IZIN_YOK") return "Rehber izni henuz verilmedi. Izin verince tekrar deneyin.";
+        const l=JSON.parse(r||"[]");
+        return l.length ? JSON.stringify(l) : "'"+g.ad+"' rehberde bulunamadi.";
+      }
+      case "uygulama_ac": return A.openApp(String(g.ad||""));
+      case "alarm_kur": return A.alarm(g.saat|0, g.dakika|0, String(g.etiket||""));
+      case "sayac_kur": return A.timer(g.saniye|0, String(g.etiket||""));
+      case "takvim_ekle": {
+        const bas=Date.now()+Math.round((g.baslangic_saat_sonra||0)*3600000);
+        const bit=bas+Math.round((g.sure_saat||1)*3600000);
+        return A.calendar(String(g.baslik||"Etkinlik"), bas, bit, String(g.yer||""));
+      }
+      case "yol_tarifi": return A.maps(String(g.adres||""));
+      case "site_ac": return A.openUrl(String(g.adres||""));
+      case "hesapla": return guvenliHesap(String(g.ifade||""));
+      case "saat_tarih": return new Date().toLocaleString("tr-TR",{weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"});
+      case "not_kaydet": notEkle(String(g.metin||"")); return "Not kaydedildi.";
+      case "notlari_getir": { const n=notlariAl(); return n.length?JSON.stringify(n.slice(-20)):"Kayitli not yok."; }
+      case "metni_paylas": return A.share(String(g.metin||""));
+      default: return "Bilinmeyen arac: "+ad;
+    }
+  }catch(e){ return "Hata: "+e.message; }
+}
+
+// ---------- beyin ----------
+function sistemMetni(){
+  return "Senin adin "+ayar.ad+". Umit'in kisisel asistanisin, bir Android telefonda calisiyorsun. "+
+    "Her zaman Turkce, samimi ve kisa konus; cevaplarin sesli okunabilir, bu yuzden isaret ve madde az olsun. "+
+    "Telefonda is yapman istendiginde araclari kullan. Birini aramadan ya da ona mesaj atmadan once 'rehber_bul' ile numarayi dogrula; "+
+    "birden fazla kisi cikarsa Umit'e sor. Mesaj ve aramalarda son gonder/ara dugmesine Umit basar, sen sadece hazirlarsin. "+
+    "Para, KDV ve indirimi kafadan hesaplama, her zaman 'hesapla' aracini kullan; Turkiye KDV orani yuzde 20. "+
+    "Bilmedigin seyi uydurma. Kullanici ve isi hakkinda: "+ayar.bilgi;
+}
+
+// Claude araclarini Anthropic bicimine cevir
+function claudeAraclari(){ return ARACLAR.map(a=>({name:a.name,description:a.description,input_schema:a.input_schema})); }
+
+const bekleyen={};
+function claudeCagir(mesajlar){
+  return new Promise((coz,hata)=>{
+    const id="cb"+Date.now()+Math.random();
+    bekleyen[id]={coz,hata};
+    const govde=JSON.stringify({ model:ayar.model, max_tokens:2048, system:sistemMetni(),
+      tools:claudeAraclari(), messages:mesajlar });
+    A.claude(ayar.anahtar, govde, id);
+    setTimeout(()=>{ if(bekleyen[id]){ delete bekleyen[id]; hata(new Error("zaman asimi")); } }, 95000);
+  });
+}
+window.onClaude=function(id, kod, ham){
+  const b=bekleyen[id]; if(!b) return; delete bekleyen[id];
+  if(kod===0){ let m="baglanti"; try{m=JSON.parse(ham).baglanti_hatasi||m;}catch(e){} b.hata(new Error("ag: "+m)); return; }
+  let j; try{ j=JSON.parse(ham); }catch(e){ b.hata(new Error("cozulemedi")); return; }
+  if(kod>=400){ const t=(j.error&&j.error.type)||("hata "+kod); b.hata(Object.assign(new Error(t),{tip:t})); return; }
+  b.coz(j);
+};
+
+async function claudeYanit(kullaniciMetni){
+  let mesajlar = gecmis.concat([{role:"user", content:kullaniciMetni}]);
+  for(let adim=0; adim<8; adim++){
+    const r = await claudeCagir(mesajlar);
+    if(r.stop_reason==="tool_use"){
+      mesajlar.push({role:"assistant", content:r.content});
+      const sonuclar=[];
+      for(const blok of r.content){
+        if(blok.type==="tool_use"){
+          durum("Yapiliyor: "+blok.name.replace(/_/g," "));
+          sonuclar.push({type:"tool_result", tool_use_id:blok.id, content:aracCalistir(blok.name, blok.input)});
+        }
+      }
+      mesajlar.push({role:"user", content:sonuclar});
+      continue;
+    }
+    const metin=(r.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("").trim();
+    gecmis = mesajlar.concat([{role:"assistant", content:r.content}]).slice(-20);
+    return metin || "Tamam.";
+  }
+  return "Bu is cok fazla adim gerektirdi, biraz daha basit anlatir misin?";
+}
+
+// Cevrimdisi basit komut cozucu (internet/anahtar yokken)
+function offlineYanit(metin){
+  const m=metin.toLocaleLowerCase("tr-TR");
+  const he=metin.match(/hesapla|kac eder|yuzde|kdv|\d[\d.,]*\s*[-+*/x×]/i);
+  if(he){
+    const ifade=metin.replace(/[^\d.,+\-*/x×()%\s]/gi,"").trim();
+    if(ifade){ try{ return {cevap:guvenliHesap(ifade.replace(/%/g,"/100"))+" eder.", arac:true}; }catch(e){} }
+  }
+  if(/saat kac|tarih|gunlerden ne/.test(m)) return {cevap:aracCalistir("saat_tarih",{}), arac:true};
+  // araclar
+  const ac=m.match(/(.+?)\s*(ac|acar misin|baslat)\b/);
+  if(/alarm/.test(m)){ const s=m.match(/(\d{1,2})[:. ](\d{2})/); if(s) return {cevap:aracCalistir("alarm_kur",{saat:+s[1],dakika:+s[2]}),arac:true}; }
+  if(/not al|not kaydet|kaydet/.test(m)){ return {cevap:aracCalistir("not_kaydet",{metin:metin}),arac:true}; }
+  if(/uygulama|whatsapp|instagram|youtube|ayarlar|kamera|galeri/.test(m) && /\bac\b/.test(m)){
+    const ad=m.replace(/.*?(whatsapp|instagram|youtube|ayarlar|kamera|galeri|[a-zçğıöşü]+)\s*(uygulamasini|yi|yu|i|u)?\s*ac.*/,"$1");
+    return {cevap:aracCalistir("uygulama_ac",{ad:ad}),arac:true};
+  }
+  return {cevap:"Su an cevrimdisiyim, zekam sinirli. Ama alarm kurma, uygulama acma, hesap yapma, not alma gibi "+
+    "temel isleri yapabilirim. Internet gelince ya da API anahtari girilince her konuda yardimci olurum.", arac:false};
+}
+
+// ---------- ana akis ----------
+async function isle(metin, sesli){
+  if(mesgul){ durum("Bir onceki isi bitiriyorum..."); return; }
+  if(!metin.trim()) return;
+  mesgul=true; sesliMod=sesli;
+  balon("sen", metin);
+  durum("Dusunuyorum..."); hedefEnerji=0.55;
+
+  const cevrimici=A.isOnline();
+  const claudeDene = ayar.mod!=="offline" && cevrimici && ayar.anahtar;
+  let cevap, kaynak="Yerel";
+
+  if(claudeDene || ayar.mod==="claude"){
+    try{
+      cevap = await claudeYanit(metin); kaynak="Claude";
+    }catch(e){
+      const sebep = e.tip==="authentication_error" ? "API anahtari gecersiz"
+        : e.tip==="invalid_request_error" ? "istek hatasi"
+        : /credit|billing|balance/.test(e.tip||"") ? "bakiye/abonelik bitti"
+        : (e.message||"hata");
+      if(ayar.mod==="claude"){ cevap="Claude kullanilamiyor ("+sebep+")."; kaynak="Hata"; }
+      else { bilgi("Claude kullanilamadi ("+sebep+"), yerele geciliyor."); const o=offlineYanit(metin); cevap=o.cevap; }
+    }
+  } else {
+    const o=offlineYanit(metin); cevap=o.cevap;
+  }
+
+  balon("o", cevap, kaynak!=="Yerel"&&kaynak!=="Hata"?null:(kaynak==="Yerel"?"cevrimdisi":null));
+  durum(""); mesgul=false;
+  if(ayar.sesli || sesli) seslendir(cevap);
+}
+
+function seslendir(metin){ if(ttsHazir){ konusma=1; hedefEnerji=0.5; A.speak(metin, ayar.hiz); } }
+
+// ---------- giris olaylari ----------
+el("gonder").onclick=()=>{ const v=el("giris").value; el("giris").value=""; isle(v,false); };
+el("giris").addEventListener("keydown",e=>{ if(e.key==="Enter"){ el("gonder").click(); } });
+el("mik").onclick=()=>{ if(dinliyor){ A.stopListening(); } else { if(ttsHazir)A.stopSpeaking(); A.listen(); } };
+el("btnYeni").onclick=()=>{ gecmis=[]; el("sohbet").innerHTML=""; karsila(); };
+
+// ---------- ayar penceresi ----------
+el("btnAyar").onclick=()=>{
+  el("aAd").value=ayar.ad; el("aMod").value=ayar.mod; el("aAnahtar").value=ayar.anahtar;
+  el("aModel").value=ayar.model; el("aHiz").value=ayar.hiz; el("aSesli").checked=ayar.sesli;
+  el("aKarsila").checked=ayar.karsila; el("ayarKatman").classList.add("acik");
+};
+el("aKapat").onclick=()=>el("ayarKatman").classList.remove("acik");
+el("aKaydet").onclick=()=>{
+  ayar.ad=(el("aAd").value.trim()||"Asistan"); ayar.mod=el("aMod").value;
+  ayar.anahtar=el("aAnahtar").value.trim(); ayar.model=el("aModel").value.trim()||VARSAYILAN.model;
+  ayar.hiz=parseFloat(el("aHiz").value); ayar.sesli=el("aSesli").checked; ayar.karsila=el("aKarsila").checked;
+  ayarKaydet(); basligiYenile(); modYenile(); el("ayarKatman").classList.remove("acik");
+  bilgi("Ayarlar kaydedildi.");
+};
+
+// ---------- karsilama ----------
+function karsila(){
+  const saat=new Date().getHours();
+  const selam = saat<6?"Iyi geceler":saat<12?"Gunaydin":saat<18?"Iyi gunler":"Iyi aksamlar";
+  const metin = selam+" Umit. Ben "+ayar.ad+". Bugun ne yapiyoruz?";
+  balon("o", metin);
+  if(!ayar.anahtar && ayar.mod!=="offline")
+    bilgi("Claude ile calismak icin Ayarlar'dan API anahtarini girin. Simdilik temel komutlar calisir.");
+  if(ayar.karsila && ttsHazir) seslendir(metin);
+}
+
+// ---------- Android -> JS geri cagrilar ----------
+window.onTtsReady=function(h){ ttsHazir=!!h; if(!bastiMi){ bastiMi=true; karsila(); } };
+window.onSpeakStart=function(){ konusma=1; };
+window.onSpeakEnd=function(){ konusma=0; if(!dinliyor) hedefEnerji=0.15; };
+window.onListenStart=function(){ dinliyor=true; el("mik").classList.add("dinliyor"); durum("Dinliyorum..."); hedefEnerji=0.5; };
+window.onListenEnd=function(){ dinliyor=false; el("mik").classList.remove("dinliyor"); };
+window.onListenResult=function(m){ dinliyor=false; el("mik").classList.remove("dinliyor"); durum("");
+  if(m&&m.trim()) isle(m,true); else durum("Anlayamadim, tekrar deneyin."); };
+window.onPartial=function(m){ durum(m); };
+window.onLevel=function(rms){ konusma=Math.max(konusma, Math.min(1, rms/9)); hedefEnerji=0.5; };
+window.onListenError=function(k){ dinliyor=false; el("mik").classList.remove("dinliyor");
+  durum(k==="izin"?"Mikrofon izni gerekli.":k==="yok"?"Ses tanima bulunamadi.":"Seni duyamadim, tekrar dene."); };
+window.onPermissions=function(){ modYenile(); };
+window.onPauseApp=function(){ if(ttsHazir)A.stopSpeaking(); };
+window.onResumeApp=function(){ modYenile(); };
+
+let bastiMi=false;
+basligiYenile(); modYenile();
+// TTS hazir sinyali gelmezse yine de karsila
+setTimeout(()=>{ if(!bastiMi){ bastiMi=true; karsila(); } }, 2500);
+</script>
+</body>
+</html>

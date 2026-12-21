@@ -1,0 +1,64 @@
+ASISTAN - ANDROID UYGULAMASI
+============================
+
+Bu klasor, telefonunuza kurulacak kendi asistan uygulamanizin KAYNAK KODUDUR.
+Calisan uygulama dosyasina (APK) donusmesi icin bir kere derlenmesi gerekir.
+Asagida en kolay yol anlatiliyor. Teknik bilgi gerektirmez.
+
+------------------------------------------------
+YOL 1 - INTERNETTEN OTOMATIK DERLEME (onerilen, bilgisayar sart degil)
+------------------------------------------------
+1) github.com adresinde ucretsiz bir hesap acin.
+2) "New repository" ile yeni bir depo olusturun (ornek ad: asistan). Private secebilirsiniz.
+3) Bu klasordeki TUM dosyalari (gizli .github klasoru dahil) depoya yukleyin:
+   - "uploading an existing file" baglantisina tiklayip hepsini surukleyin.
+4) Yukleme biter bitmez ustteki "Actions" sekmesine gecin. "APK olustur" islemi
+   kendiliginden calisir, 3-5 dakika surer.
+5) Yesil tik cikinca o satira tiklayin, en altta "Asistan-APK" dosyasini indirin.
+   Icinden app-debug.apk cikar. Bu sizin uygulamanizdir.
+6) APK'yi telefona atin, dokunun. "Bilinmeyen kaynak" uyarisi cikarsa izin verin.
+   Uygulama kurulur, kendi simgesiyle acilir.
+
+------------------------------------------------
+YOL 2 - BILGISAYARDA DERLEME (Android Studio kuruluysa)
+------------------------------------------------
+Klasoru Android Studio'da acin, yesil Run tusuna basin ya da
+terminalde:  ./gradlew assembleDebug
+Cikan dosya: app/build/outputs/apk/debug/app-debug.apk
+
+------------------------------------------------
+ILK ACILIS
+------------------------------------------------
+- Uygulama sizi sesli karsilar. Mikrofon ve rehber izni ister, verin.
+- Sag ustteki "Ayarlar":
+   * Asistanin adi: istediginiz ismi yazin (sesli cagirmak icin de bu kullanilir).
+   * Claude API anahtari: console.anthropic.com > API Keys'ten alin, buraya yapistirin.
+     Bu, claude.ai aboneliginden AYRIDIR; kullandikca cuzi ucret odenir.
+   * Mod:
+       Otomatik  - internet+anahtar varsa Claude, yoksa temel komutlar
+       Claude    - sadece cevrimici
+       Cevrimdisi - internetsiz temel komutlar
+
+------------------------------------------------
+NE YAPAR
+------------------------------------------------
+- Sesli sohbet; konusurken ekranda canlanir.
+- WhatsApp'a kisiyi bulup mesaji hazir acar (gonder'e siz basarsiniz).
+- SMS yazar, arama ekranini acar (ara tusuna siz basarsiniz).
+- Uygulama acar, alarm/sayac kurar, takvime is ekler, yol tarifi acar.
+- Teklif/icmal hazirlar, KDV ve indirim hesaplar.
+- Musteri ve notlari SADECE telefonunuzda saklar.
+
+GIZLILIK
+- Kayitlar telefonda durur. API anahtari da sadece bu uygulamada saklanir.
+- Claude modunda yazdiginiz soru cevaplanmak icin Anthropic'e gider; claude.ai
+  hesabiniza ya da baska bir sohbete eklenmez.
+
+GUVENLIK / SINIRLAR
+- Arama ve mesaj gondermede son onayi siz verirsiniz.
+- Bankacilik islemi yapmaz, baska uygulamalari sizin yerinize kullanmaz.
+- Yasal sinir tanimayan bir surum yoktur; arkasinda Claude calisir, kurallar gecerlidir.
+
+SORUN OLURSA
+- Ses cikmiyorsa: Telefon > Ayarlar > Diller > Metin okuma > Turkce sesi indirin.
+- Ses tanimiyorsa: Google uygulamasinin guncel ve mikrofon izninin acik olmasi yeterli.
